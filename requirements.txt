@@ -1,0 +1,15 @@
+# AgentSentinel Requirements
+# ==========================
+# Python 3.8+ required
+
+# Core Dependencies
+websockets>=10.0
+asyncio-throttle>=1.0.0  # Optional: for rate limiting
+
+# Testing
+pytest>=7.0.0
+pytest-asyncio>=0.21.0
+
+# Development (optional)
+black>=23.0.0
+mypy>=1.0.0

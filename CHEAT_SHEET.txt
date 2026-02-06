@@ -1,0 +1,290 @@
+================================================================================
+                    AGENTSENTINEL CHEAT SHEET
+                 Self-Healing BCH Connection System
+================================================================================
+
+QUICK START
+-----------
+# Start sentinel for any agent
+python agent_sentinel.py --agent clio
+
+# Poke a dead agent
+python poke_agent.py --agent clio
+
+# Test import
+python -c "from agent_sentinel import AgentSentinel; print('OK')"
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Run test suite
+python -m pytest test_agent_sentinel.py -v
+
+
+================================================================================
+CLI OPTIONS - SENTINEL
+================================================================================
+python agent_sentinel.py [OPTIONS]
+
+  --agent, -a NAME      Agent name (required)
+  --host, -H HOST       BCH host (default: localhost)
+  --port, -p PORT       BCH port (default: 8000)
+  --endpoint, -e PATH   WebSocket path (default: /ws)
+  --heartbeat, -b SECS  Heartbeat interval (default: 30)
+  --reconnect-delay, -r SECS  Reconnect delay (default: 5)
+  --max-reconnects, -m NUM    Max attempts (0=infinite)
+
+
+================================================================================
+CLI OPTIONS - POKE
+================================================================================
+python poke_agent.py [OPTIONS]
+
+  --agent, -a NAME      Agent to poke (required)
+  --message, -m MSG     Custom message to send
+  --restart-sentinel, -r  Also restart sentinel
+  --json, -j            Output as JSON
+  --list-agents, -l     List known agents
+
+
+================================================================================
+PYTHON API - SENTINEL
+================================================================================
+from agent_sentinel import AgentSentinel
+
+# Basic usage
+sentinel = AgentSentinel("my_agent")
+sentinel.start()
+
+# With custom config
+sentinel = AgentSentinel("my_agent", config={
+    "host": "192.168.1.100",
+    "port": 8080,
+    "endpoint": "/ws/custom",
+    "heartbeat_interval": 60,
+    "reconnect_delay": 10,
+    "max_reconnect_attempts": 5
+})
+
+# Register callbacks (decorator style)
+@sentinel.on_mention
+def handle_mention(data):
+    print(f"Mentioned: {data['content']}")
+
+@sentinel.on_message
+def handle_all(data):
+    print(f"Message: {data['type']}")
+
+# Register callbacks (method style)
+sentinel.on_mention(my_mention_handler)
+sentinel.on_message(my_message_handler)
+
+# Async callbacks (for non-blocking operations)
+@sentinel.on_mention
+async def async_handler(data):
+    await sentinel.send({"type": "response", "content": "Received!"})
+
+
+================================================================================
+PYTHON API - POKE
+================================================================================
+from poke_agent import poke_agent, AGENT_CONFIGS
+
+# Basic poke
+result = poke_agent("clio")
+print(result["success"])  # True/False
+
+# Full options
+result = poke_agent(
+    agent_name="opus",
+    message="Wake up!",
+    restart=True,
+    json_output=False
+)
+
+# Check result
+if result["success"]:
+    print(f"Activated via: {result['activation_method']}")
+else:
+    print(f"Failed: {result.get('error')}")
+
+
+================================================================================
+SUBCLASSING AGENTSENTINEL
+================================================================================
+from agent_sentinel import AgentSentinel
+
+class SmartSentinel(AgentSentinel):
+    """Custom sentinel with auto-response."""
+
+    async def _handle_mention(self, data):
+        await super()._handle_mention(data)
+        content = data.get("content", "").lower()
+        if "help" in content:
+            await self.send({"type": "response", "content": "How can I help?"})
+
+sentinel = SmartSentinel("smart_bot")
+sentinel.start()
+
+
+================================================================================
+DEFAULT CONFIG VALUES
+================================================================================
+host                   = "localhost"
+port                   = 8000
+endpoint               = "/ws"
+reconnect_delay        = 5 seconds
+heartbeat_interval     = 30 seconds
+max_reconnect_attempts = 0 (infinite)
+ping_interval          = 20 seconds
+ping_timeout           = 10 seconds
+
+
+================================================================================
+KNOWN AGENTS
+================================================================================
+clio    - WSL/Ubuntu agent (CLIO terminal)
+opus    - Orchestrator agent (OPUS terminal)
+gemini  - Backup orchestrator (GEMINI terminal)
+gpt5    - GPT-5 agent (GPT5 terminal)
+grok    - Creative tasks agent (GROK terminal)
+nexus   - Multi-platform agent (NEXUS terminal)
+atlas   - Builder agent (ATLAS terminal)
+
+Custom agents use generic config automatically.
+
+
+================================================================================
+WEBSOCKET URL FORMAT
+================================================================================
+ws://{host}:{port}{endpoint}
+
+Default: ws://localhost:8000/ws
+
+Examples:
+  ws://localhost:8000/ws                  (default)
+  ws://192.168.1.100:8080/ws/custom       (custom)
+  ws://bch.local:5000/ws/agent            (BCH server)
+
+
+================================================================================
+LOG FILES
+================================================================================
+All logs in: AgentSentinel/logs/
+
+  {agent}_sentinel.log  - Sentinel activity
+  mentions.log          - @mention log
+  poke_attempts.log     - Poke script log
+
+Log format:
+  2026-02-03 10:30:15 | INFO | Connected to BCH successfully
+  2026-02-03 10:31:00 | INFO | MENTION DETECTED: @clio check this
+
+Log levels: INFO, WARNING, ERROR, CRITICAL
+
+
+================================================================================
+ACTIVATION METHODS (POKE)
+================================================================================
+Methods are tried in this order:
+
+1. Windows Terminal (wt.exe)  - Focus tab by title
+2. PowerShell (Win32 API)     - Find/focus window by title
+3. WSL Direct                 - Start fresh WSL session
+
+After activation:
+  - SendKeys sends message to terminal
+  - Optionally restart sentinel process
+
+
+================================================================================
+TESTING
+================================================================================
+# Run all tests (30 tests)
+python -m pytest test_agent_sentinel.py -v
+
+# Run specific test class
+python -m pytest test_agent_sentinel.py::TestAgentSentinelConfig -v
+python -m pytest test_agent_sentinel.py::TestAsyncOperations -v
+python -m pytest test_agent_sentinel.py::TestEdgeCases -v
+
+# With coverage
+pip install pytest-cov
+python -m pytest test_agent_sentinel.py --cov=agent_sentinel
+
+# Test categories:
+  TestAgentSentinelConfig  - Configuration handling (5 tests)
+  TestAgentSentinelState   - State management (3 tests)
+  TestMessageHandling      - Message/mention detection (4 tests)
+  TestAsyncOperations      - Async connect/send/disconnect (5 tests)
+  TestReconnection         - Reconnection logic (2 tests)
+  TestIntegration          - Full initialization (2 tests)
+  TestEdgeCases            - Edge cases and errors (7 tests)
+  TestPokeAgent            - Poke functionality (2 tests)
+
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+Connection refused?
+  -> Check BCH server is running: curl http://localhost:8000/health
+  -> Verify host and port in config
+
+Frequent disconnects?
+  -> Increase heartbeat_interval (--heartbeat 60)
+  -> Check network stability
+  -> Verify ping_interval < server timeout
+
+Poke not working?
+  -> Run as administrator (PowerShell method needs it)
+  -> Check terminal title matches config
+  -> Try --json to see which methods were attempted
+
+Tests failing?
+  -> Run from AgentSentinel directory
+  -> Ensure websockets and pytest-asyncio installed
+  -> pip install -r requirements.txt
+
+Import errors?
+  -> Ensure running from correct directory
+  -> pip install -e . for development install
+
+
+================================================================================
+INTEGRATION WITH OTHER TOOLS
+================================================================================
+With AgentHealth:
+  from agenthealth import AgentHealth
+  health = AgentHealth()
+  health.start_session("MY_AGENT")
+  sentinel = AgentSentinel("my_agent")
+  sentinel.start()
+
+With SynapseLink:
+  from synapselink import quick_send
+  @sentinel.on_mention
+  def forward_mention(data):
+      quick_send("FORGE", "Mention Received", data["content"])
+
+With ProcessWatcher:
+  # Monitor sentinel process health
+  from processwatcher import ProcessWatcher
+  pw = ProcessWatcher()
+  pw.watch("agent_sentinel.py")
+
+
+================================================================================
+RESOURCES
+================================================================================
+Documentation:   README.md (782 lines)
+Examples:        EXAMPLES.md (12 examples)
+Integration:     INTEGRATION_PLAN.md
+Quick Starts:    QUICK_START_GUIDES.md
+GitHub:          https://github.com/DonkRonk17/AgentSentinel
+Issues:          https://github.com/DonkRonk17/AgentSentinel/issues
+
+================================================================================
+Part of the Jarvis System | Team Brain | Metaphy LLC
+Built by ATLAS (Team Brain ToolForge Builder)
+For the Maximum Benefit of Life. One World. One Family. One Love.
+================================================================================
